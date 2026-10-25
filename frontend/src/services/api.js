@@ -176,7 +176,9 @@ api.interceptors.response.use(
       const status = error.response?.status;
       const currentUrl = api.defaults.baseURL || getApiBaseUrl();
 
-      if (status === 502) {
+      if (status === 405) {
+        message = `Method Not Allowed (405): The API request was sent to a static frontend host (${currentUrl}) that cannot handle backend POST requests. Please configure your Spring Boot backend URL (e.g. Render, Railway, or localtunnel) in Server Settings below.`;
+      } else if (status === 502) {
         message = `Backend server is not reachable (502 Bad Gateway). Please ensure the Spring Boot backend is running on port 8080 (run mvnw spring-boot:run in backend) or configure your live backend URL below.`;
       } else if (status === 503) {
         message = `Backend service unavailable (503). The server might still be booting up. Please wait a few seconds and try again.`;

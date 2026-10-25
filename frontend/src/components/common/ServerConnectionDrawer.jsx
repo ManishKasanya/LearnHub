@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { getApiBaseUrl, setApiBaseUrl, resetApiBaseUrl, testBackendConnection } from '../../services/api';
-import { Server, CheckCircle2, AlertCircle, RefreshCw, X, Settings2, ExternalLink } from 'lucide-react';
+import { Server, CheckCircle2, AlertCircle, RefreshCw, X, AlertTriangle } from 'lucide-react';
 
-export default function ServerConnectionDrawer({ isOpen, onClose }) {
+export default function ServerConnectionDrawer({ isOpen, onClose, onUrlSaved }) {
   const [currentUrl, setCurrentUrl] = useState(getApiBaseUrl());
   const [inputUrl, setInputUrl] = useState(getApiBaseUrl());
   const [testing, setTesting] = useState(false);
@@ -15,6 +15,18 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
     setInputUrl(active);
   }, [isOpen]);
 
+  const isInputFrontendHost = Boolean(
+    inputUrl && (
+      inputUrl.includes('vercel.app') ||
+      inputUrl.includes('netlify.app') ||
+      inputUrl.includes('github.io') ||
+      (typeof window !== 'undefined' &&
+        window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1' &&
+        inputUrl.includes(window.location.hostname))
+    )
+  );
+
   const handleTest = async () => {
     setTesting(true);
     setTestResult(null);
@@ -24,6 +36,10 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
   };
 
   const handleSave = () => {
+    if (isInputFrontendHost) {
+      alert("Error: You entered your Vercel frontend URL! Vercel only hosts static files and cannot process Spring Boot API requests (which produces the 405 Method Not Allowed error). Please enter your actual backend server URL (e.g. from Render, Railway, or localtunnel).");
+      return;
+    }
     if (!inputUrl.trim()) {
       handleReset();
       return;
@@ -32,7 +48,13 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
     setCurrentUrl(saved);
     setInputUrl(saved);
     setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    if (onUrlSaved) {
+      onUrlSaved(saved);
+    }
+    setTimeout(() => {
+      setSaveSuccess(false);
+      if (onClose) onClose();
+    }, 1200);
   };
 
   const handleReset = () => {
@@ -41,7 +63,13 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
     setInputUrl(fallback);
     setTestResult(null);
     setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    if (onUrlSaved) {
+      onUrlSaved(fallback);
+    }
+    setTimeout(() => {
+      setSaveSuccess(false);
+      if (onClose) onClose();
+    }, 1200);
   };
 
   const handlePreset = (presetUrl) => {
@@ -136,7 +164,7 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
               fontSize: '13px',
               lineHeight: 1.4
             }}>
-              <strong>Tip for Cloud Deployments:</strong> You are browsing from a cloud domain. If your backend is deployed on Render/Railway/EC2, enter its URL below (e.g. <code>https://my-backend.onrender.com</code>) so login & signup can connect.
+              <strong>Tip for Cloud Deployments:</strong> You are browsing from a cloud domain. If your backend is deployed on Render/Railway or exposed via localtunnel, enter its public URL below so login & signup can connect.
             </div>
           )}
 
@@ -149,12 +177,14 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
                 type="text"
                 value={inputUrl}
                 onChange={(e) => setInputUrl(e.target.value)}
-                placeholder="https://your-learnhub-backend.onrender.com"
+                placeholder="https://your-backend.onrender.com or https://xxxx.loca.lt"
                 style={{
                   flex: 1,
                   padding: '12px 14px',
                   borderRadius: '10px',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  border: isInputFrontendHost
+                    ? '1px solid #ef4444'
+                    : '1px solid rgba(255, 255, 255, 0.15)',
                   background: 'rgba(15, 23, 42, 0.7)',
                   color: '#ffffff',
                   fontSize: '14px',
@@ -184,6 +214,32 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
                 {testing ? 'Testing...' : 'Test'}
               </button>
             </div>
+
+            {/* Warning if user entered their Vercel/static frontend URL */}
+            {isInputFrontendHost && (
+              <div style={{
+                marginTop: '10px',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                color: '#fca5a5',
+                fontSize: '12px',
+                lineHeight: 1.4,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px'
+              }}>
+                <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#f87171' }} />
+                <div>
+                  <strong>Do not enter your Vercel frontend URL!</strong><br />
+                  Vercel only hosts static HTML/JS and cannot process Spring Boot API requests (which triggers the <strong>405 Method Not Allowed</strong> error).
+                  <br />
+                  Please enter your live Spring Boot backend URL (e.g. from Render, Railway, or localtunnel/ngrok).
+                </div>
+              </div>
+            )}
+
             <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#94a3b8' }}>
               <span>Quick Presets:</span>
               <button
@@ -267,17 +323,20 @@ export default function ServerConnectionDrawer({ isOpen, onClose }) {
             <button
               type="button"
               onClick={handleSave}
+              disabled={isInputFrontendHost}
               style={{
                 flex: 1,
                 padding: '12px',
                 borderRadius: '10px',
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                background: isInputFrontendHost
+                  ? 'rgba(100, 116, 139, 0.3)'
+                  : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
                 border: 'none',
-                color: '#ffffff',
+                color: isInputFrontendHost ? '#94a3b8' : '#ffffff',
                 fontWeight: '700',
                 fontSize: '14px',
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(99, 102, 241, 0.3)'
+                cursor: isInputFrontendHost ? 'not-allowed' : 'pointer',
+                boxShadow: isInputFrontendHost ? 'none' : '0 4px 14px rgba(99, 102, 241, 0.3)'
               }}
             >
               Save & Apply

@@ -55,16 +55,18 @@ export default function LoginPage() {
     setError('');
   };
 
-  const currentApiUrl = getApiBaseUrl();
+  const [currentApiUrl, setCurrentApiUrl] = useState(getApiBaseUrl());
   const isConnectionError = error && (
     error.includes('Unable to connect') ||
     error.includes('Network Error') ||
     error.includes('ERR_NETWORK') ||
     error.includes('404') ||
+    error.includes('405') ||
     error.includes('502') ||
     error.includes('503') ||
     error.includes('504') ||
-    error.includes('Bad Gateway')
+    error.includes('Bad Gateway') ||
+    error.includes('Method Not Allowed')
   );
 
   return (
@@ -380,6 +382,10 @@ export default function LoginPage() {
       <ServerConnectionDrawer
         isOpen={isServerModalOpen}
         onClose={() => setIsServerModalOpen(false)}
+        onUrlSaved={(url) => {
+          setCurrentApiUrl(url);
+          setError('');
+        }}
       />
     </div>
   );
