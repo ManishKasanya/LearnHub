@@ -173,10 +173,18 @@ api.interceptors.response.use(
 
     let message = error.response?.data?.message || error.response?.data?.error;
     if (!message) {
-      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
-        const currentUrl = api.defaults.baseURL || getApiBaseUrl();
+      const status = error.response?.status;
+      const currentUrl = api.defaults.baseURL || getApiBaseUrl();
+
+      if (status === 502) {
+        message = `Backend server is not reachable (502 Bad Gateway). Please ensure the Spring Boot backend is running on port 8080 (run mvnw spring-boot:run in backend) or configure your live backend URL below.`;
+      } else if (status === 503) {
+        message = `Backend service unavailable (503). The server might still be booting up. Please wait a few seconds and try again.`;
+      } else if (status === 504) {
+        message = `Backend gateway timeout (504). The server took too long to respond.`;
+      } else if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         message = `Unable to connect to backend server (${currentUrl}). Please check your server connection or configure the server URL.`;
-      } else if (error.response?.status === 404) {
+      } else if (status === 404) {
         message = `API endpoint not found (404) at ${error.config?.url}. Please verify backend deployment.`;
       } else {
         message = error.message || 'An unexpected error occurred';

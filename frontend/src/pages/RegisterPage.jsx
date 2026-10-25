@@ -65,7 +65,11 @@ export default function RegisterPage() {
     error.includes('Unable to connect') ||
     error.includes('Network Error') ||
     error.includes('ERR_NETWORK') ||
-    error.includes('404')
+    error.includes('404') ||
+    error.includes('502') ||
+    error.includes('503') ||
+    error.includes('504') ||
+    error.includes('Bad Gateway')
   );
 
   return (
