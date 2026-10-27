@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { UserPlus, Mail, Lock, User, GraduationCap, Briefcase, AlertCircle, CheckCircle, Server } from 'lucide-react';
-import { getApiBaseUrl } from '../services/api';
+import { getApiBaseUrl, resetApiBaseUrl } from '../services/api';
 import ServerConnectionDrawer from '../components/common/ServerConnectionDrawer';
 
 export default function RegisterPage() {
@@ -139,24 +139,44 @@ export default function RegisterPage() {
                 <span>{error}</span>
               </div>
               {isConnectionError && (
-                <button
-                  type="button"
-                  onClick={() => setIsServerModalOpen(true)}
-                  style={{
-                    alignSelf: 'flex-start',
-                    marginTop: '4px',
-                    background: 'rgba(239, 68, 68, 0.25)',
-                    border: '1px solid rgba(239, 68, 68, 0.4)',
-                    color: '#ffffff',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Configure Backend Server URL &rarr;
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsServerModalOpen(true)}
+                    style={{
+                      background: 'rgba(239, 68, 68, 0.25)',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      color: '#ffffff',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Configure Backend Server URL &rarr;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fallback = resetApiBaseUrl();
+                      setCurrentApiUrl(fallback);
+                      setError('');
+                    }}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.1)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      color: '#cbd5e1',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Reset URL to Default
+                  </button>
+                </div>
               )}
             </div>
           )}

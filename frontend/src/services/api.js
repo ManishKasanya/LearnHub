@@ -4,41 +4,101 @@ import axios from 'axios';
 const STORAGE_KEY = 'learnhub_api_url';
 
 /**
+ * Checks whether a given string is a valid API URL.
+ * Accepts:
+ * - Exactly '/api' (for local Vite dev proxy)
+ * - Absolute HTTP/HTTPS URLs with valid hostname (e.g. 'https://api.example.com', 'http://localhost:8080')
+ * Rejects:
+ * - Broken relative paths like '/api43F0-F1E0/api', random strings, or malformed protocols.
+ */
+export function isValidApiUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (trimmed === '/api') return true;
+
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname;
+    // Host must be non-empty and either 'localhost', an IP, or contain a dot
+    return Boolean(host && (host === 'localhost' || host === '127.0.0.1' || host.includes('.')));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Normalizes an API base URL ensuring proper scheme and '/api' suffix.
  * Handles cases like:
+ * - "my-backend.onrender.com" -> "https://my-backend.onrender.com/api"
  * - "https://my-backend.onrender.com" -> "https://my-backend.onrender.com/api"
- * - "https://my-backend.onrender.com/api" -> "https://my-backend.onrender.com/api"
  * - "http://localhost:8080" -> "http://localhost:8080/api"
  * - "/api" -> "/api"
+ * Returns empty string for invalid strings (e.g. "43F0-F1E0").
  */
 export function normalizeApiUrl(url) {
-  if (!url) return '';
+  if (!url || typeof url !== 'string') return '';
   let trimmed = url.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
 
-  if (trimmed === '/api' || trimmed.endsWith('/api')) {
-    return trimmed;
+  // Exactly '/api' is valid for local proxy
+  if (trimmed === '/api') {
+    return '/api';
   }
-  return `${trimmed}/api`;
+
+  // Prepend scheme if user entered domain or IP without protocol
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    if (trimmed.startsWith('localhost') || trimmed.startsWith('127.0.0.1')) {
+      trimmed = `http://${trimmed}`;
+    } else if (trimmed.includes('.') || trimmed.includes(':')) {
+      trimmed = `https://${trimmed}`;
+    } else {
+      // Discard invalid random text or malformed relative paths
+      return '';
+    }
+  }
+
+  // Ensure path ends with /api
+  if (!trimmed.endsWith('/api')) {
+    trimmed = `${trimmed}/api`;
+  }
+
+  return isValidApiUrl(trimmed) ? trimmed : '';
 }
 
 /**
  * Resolves the active backend API base URL with priority:
- * 1. Runtime override in localStorage (allows users/testers to connect directly in deployed apps)
+ * 1. Runtime override in localStorage (with automatic purge of corrupted / invalid values)
  * 2. Vite environment variable: import.meta.env.VITE_API_URL or VITE_API_BASE_URL
  * 3. Default fallback: '/api' (leverages Vite dev proxy locally or same-origin reverse proxy)
  */
 export function getApiBaseUrl() {
   if (typeof window !== 'undefined') {
-    const customUrl = localStorage.getItem(STORAGE_KEY);
-    if (customUrl && customUrl.trim()) {
-      return normalizeApiUrl(customUrl);
+    try {
+      const customUrl = localStorage.getItem(STORAGE_KEY);
+      if (customUrl && customUrl.trim()) {
+        const normalized = normalizeApiUrl(customUrl);
+        if (normalized && isValidApiUrl(normalized)) {
+          return normalized;
+        }
+        // Purge corrupted/invalid stored value (such as broken serial numbers or relative paths)
+        console.warn(`[LearnHub] Purging invalid stored API URL: "${customUrl}"`);
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // localStorage may fail in restricted/private modes
     }
   }
 
   const envUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
   if (envUrl && envUrl.trim()) {
-    return normalizeApiUrl(envUrl);
+    const normalized = normalizeApiUrl(envUrl);
+    if (normalized && isValidApiUrl(normalized)) {
+      return normalized;
+    }
   }
 
   return '/api';
@@ -84,6 +144,18 @@ export function setApiBaseUrl(url) {
     return resetApiBaseUrl();
   }
   const normalized = normalizeApiUrl(url);
+  if (!normalized || !isValidApiUrl(normalized)) {
+    throw new Error('Invalid backend URL format. Please enter a valid URL starting with https:// or http:// (e.g., https://your-backend.onrender.com or https://xxxx.loca.lt).');
+  }
+
+  // Prevent user from setting their own Vercel/Netlify frontend URL
+  if (typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1' &&
+      normalized.includes(window.location.hostname)) {
+    throw new Error('Do not enter your Vercel frontend URL. Vercel only hosts static files and cannot process Spring Boot API requests.');
+  }
+
   localStorage.setItem(STORAGE_KEY, normalized);
   api.defaults.baseURL = normalized;
   return normalized;
@@ -93,7 +165,9 @@ export function setApiBaseUrl(url) {
  * Resets the runtime backend API URL to default.
  */
 export function resetApiBaseUrl() {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {}
   const fallback = getApiBaseUrl();
   api.defaults.baseURL = fallback;
   return fallback;
@@ -104,6 +178,15 @@ export function resetApiBaseUrl() {
  */
 export async function testBackendConnection(testUrl) {
   const targetBase = testUrl ? normalizeApiUrl(testUrl) : getApiBaseUrl();
+  if (!targetBase || !isValidApiUrl(targetBase)) {
+    return {
+      ok: false,
+      error: 'Invalid URL',
+      message: 'The URL entered is not a valid format. Please include http:// or https://',
+      url: testUrl
+    };
+  }
+
   const startTime = Date.now();
   try {
     const healthUrl = `${targetBase}/health/ping`;
