@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import paymentQrCode from '../../assets/payment_qr.jpg';
 import {
   CheckCircle,
   Copy,
   Check,
-  Smartphone,
   QrCode,
   ShieldCheck,
   AlertCircle,
@@ -15,14 +15,10 @@ import {
   CreditCard
 } from 'lucide-react';
 
-const TARGET_PHONE = '8251085981';
-const TARGET_UPI = '8251085981@upi';
-
 export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
 
-  const [paymentMethod, setPaymentMethod] = useState('PhonePe');
-  const [payerPhone, setPayerPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('Google Pay');
   const [payerUpiId, setPayerUpiId] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedField, setCopiedField] = useState(null);
@@ -35,9 +31,6 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
   const price = course.price ? Number(course.price) : 0;
   const priceFormatted = price.toLocaleString('en-IN');
 
-  const upiDeepLink = `upi://pay?pa=${TARGET_UPI}&pn=LearnHub%20Official&am=${price}&cu=INR&tn=Course_${course.id}`;
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiDeepLink)}`;
-
   const handleCopy = (text, fieldName) => {
     navigator.clipboard.writeText(text);
     setCopiedField(fieldName);
@@ -45,9 +38,8 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
   };
 
   const handleAutoFillTestUTR = () => {
-    const randomUtr = '8251' + Math.floor(10000000 + Math.random() * 90000000);
+    const randomUtr = 'UTR' + Math.floor(100000000000 + Math.random() * 900000000000);
     setUtrNumber(randomUtr);
-    setPayerPhone('+91 98765 ' + Math.floor(10000 + Math.random() * 90000));
     setPayerUpiId('student@okhdfcbank');
   };
 
@@ -60,10 +52,9 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
       const res = await api.post('/transactions/pay', {
         courseId: course.id,
         paymentMethod: paymentMethod,
-        payerPhone: payerPhone || null,
         payerUpiId: payerUpiId || null,
-        utrNumber: utrNumber || ('UTR8251' + Date.now().toString().slice(-8)),
-        note: `Payment for ${course.title} to ${TARGET_PHONE}`
+        utrNumber: utrNumber || ('UTR' + Date.now().toString().slice(-10)),
+        note: `Payment for ${course.title} via Official QR`
       });
 
       if (res.data) {
@@ -184,13 +175,13 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
                 <span style={{ color: '#94a3b8' }}>Payment Method:</span>
                 <span style={{ fontWeight: 700, color: '#e2e8f0' }}>
-                  {successData.paymentMethod || paymentMethod} UPI
+                  {successData.paymentMethod || paymentMethod} UPI QR
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
-                <span style={{ color: '#94a3b8' }}>Merchant:</span>
+                <span style={{ color: '#94a3b8' }}>Payee:</span>
                 <span style={{ fontWeight: 700, color: '#c084fc' }}>
-                  LearnHub Official Verified Merchant
+                  LearnHub Official (Google Pay Verified Merchant)
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -223,7 +214,7 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
             <div style={{ marginBottom: '1.25rem' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.3)', borderRadius: '20px', color: '#a5b4fc', fontSize: '0.75rem', fontWeight: 700, marginBottom: '8px' }}>
                 <ShieldCheck size={14} color="#818cf8" />
-                SECURE UPI PAYMENT GATEWAY
+                OFFICIAL UPI QR PAYMENT GATEWAY
               </div>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fff', marginBottom: '4px' }}>
                 Complete Course Enrollment
@@ -233,7 +224,7 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               </p>
             </div>
 
-            {/* Recipient Phone Number & UPI Banner */}
+            {/* Tuition & Payee Banner (NO PHONE NUMBER) */}
             <div style={{
               background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(168, 85, 247, 0.18) 100%)',
               border: '1px solid rgba(99, 102, 241, 0.4)',
@@ -292,10 +283,10 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               }}>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase' }}>
-                    Verified Gateway Payee:
+                    Verified Merchant Payee:
                   </div>
                   <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#c084fc' }}>
-                    LearnHub Official (Instant UPI Reconciliation)
+                    LearnHub Official (Google Pay Verified)
                   </div>
                 </div>
                 <span className="badge badge-success" style={{ fontSize: '0.7rem', padding: '4px 8px' }}>
@@ -304,10 +295,10 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               </div>
             </div>
 
-            {/* QR Code & Payment Instructions */}
+            {/* Official QR Code & Payment Instructions */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '170px 1fr',
+              gridTemplateColumns: '190px 1fr',
               gap: '1.25rem',
               alignItems: 'center',
               background: 'rgba(15, 23, 42, 0.5)',
@@ -316,33 +307,48 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               padding: '1rem',
               marginBottom: '1.25rem'
             }}>
-              {/* QR Code */}
+              {/* Official Google Pay QR Code */}
               <div style={{
                 textAlign: 'center',
-                background: '#fff',
-                padding: '8px',
-                borderRadius: '10px',
-                boxShadow: '0 4px 15px rgba(0, 0, 0, 0.4)'
+                background: '#ffffff',
+                padding: '10px',
+                borderRadius: '12px',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center'
               }}>
                 <img
-                  src={qrCodeUrl}
-                  alt="UPI QR Code"
-                  style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '4px' }}
+                  src={paymentQrCode}
+                  alt="Official Google Pay QR Code"
+                  style={{
+                    width: '100%',
+                    maxWidth: '170px',
+                    height: 'auto',
+                    display: 'block',
+                    borderRadius: '8px',
+                    aspectRatio: '1/1',
+                    objectFit: 'contain'
+                  }}
                 />
-                <div style={{ fontSize: '0.65rem', color: '#0f172a', fontWeight: 800, marginTop: '4px' }}>
+                <div style={{ fontSize: '0.68rem', color: '#0f172a', fontWeight: 800, marginTop: '6px' }}>
                   SCAN TO PAY ₹{priceFormatted}
+                </div>
+                <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 600 }}>
+                  Google Pay &bull; PhonePe &bull; Paytm
                 </div>
               </div>
 
               {/* Steps Instructions */}
               <div>
                 <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>
-                  Instant Payment Steps:
+                  Scan &amp; Pay Steps:
                 </h4>
                 <ol style={{ margin: 0, paddingLeft: '1.2rem', color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.6 }}>
-                  <li>Open <strong>PhonePe</strong>, <strong>Google Pay</strong>, or <strong>Paytm</strong></li>
-                  <li>Scan the secure QR code to transfer <strong style={{ color: '#34d399' }}>₹{priceFormatted}</strong></li>
-                  <li>Your bank generates a 12-digit UPI Reference / UTR Number</li>
+                  <li>Open <strong>Google Pay</strong>, <strong>PhonePe</strong>, or <strong>Paytm</strong></li>
+                  <li>Scan the official QR code to transfer <strong style={{ color: '#34d399' }}>₹{priceFormatted}</strong></li>
+                  <li>Your UPI app displays the 12-digit Reference / UTR Number upon payment</li>
                   <li>Enter the UTR Number below to verify and unlock your course immediately!</li>
                 </ol>
 
@@ -394,10 +400,10 @@ export default function PaymentModal({ course, isOpen, onClose, onSuccess }) {
               {/* Payment Method Selector */}
               <div style={{ marginBottom: '1rem' }}>
                 <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '6px' }}>
-                  Select Payment App Used:
+                  Payment App Used:
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-                  {['PhonePe', 'Google Pay', 'Paytm', 'Other UPI'].map(app => (
+                  {['Google Pay', 'PhonePe', 'Paytm', 'BHIM / UPI'].map(app => (
                     <button
                       key={app}
                       type="button"

@@ -29,8 +29,8 @@ public class TransactionService {
 
     private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
 
-    public static final String TARGET_PHONE_NUMBER = "8251085981";
-    public static final String TARGET_UPI_ID = "8251085981@upi";
+    public static final String TARGET_PHONE_NUMBER = "";
+    public static final String TARGET_UPI_ID = "learnhub@upi";
     public static final String TARGET_PAYEE_NAME = "LearnHub Official";
 
     private final TransactionRepository transactionRepository;
@@ -82,9 +82,9 @@ public class TransactionService {
             throw new BadRequestException("You are already enrolled in this course");
         }
 
-        // Generate unique transaction code featuring recipient number 8251085981
+        // Generate unique transaction code
         String txnSuffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-        String transactionCode = "TXN-8251085981-" + System.currentTimeMillis() % 1000000 + "-" + txnSuffix;
+        String transactionCode = "TXN-" + System.currentTimeMillis() % 1000000 + "-" + txnSuffix;
 
         String utr = request.getUtrNumber();
         if (utr == null || utr.trim().isEmpty()) {

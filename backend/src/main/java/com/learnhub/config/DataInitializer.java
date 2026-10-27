@@ -75,21 +75,21 @@ public class DataInitializer implements CommandLineRunner {
             Course course = courseRepository.findAll().stream().findFirst().orElse(null);
             if (alice != null && course != null) {
                 Transaction txn = new Transaction(
-                        "TXN-8251085981-INIT01",
+                        "TXN-INIT01",
                         alice,
                         course,
                         course.getPrice() != null ? course.getPrice() : new BigDecimal("1499.00"),
-                        "PhonePe UPI",
-                        "8251085981",
-                        "8251085981@upi",
-                        "+91 98765 43210",
+                        "Google Pay QR",
+                        "",
+                        "learnhub@upi",
+                        "",
                         "alice@okaxis",
-                        "UTR825108598101",
+                        "UTR981726354101",
                         TransactionStatus.COMPLETED,
-                        "Initial paid course enrollment via UPI to 8251085981"
+                        "Initial paid course enrollment via Official QR"
                 );
                 transactionRepository.save(txn);
-                log.info("Initial seed transaction recorded for 8251085981");
+                log.info("Initial seed transaction recorded");
             }
         }
     }

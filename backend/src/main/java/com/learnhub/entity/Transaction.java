@@ -39,11 +39,11 @@ public class Transaction {
     @Column(name = "payment_method", nullable = false, length = 50)
     private String paymentMethod = "UPI";
 
-    @Column(name = "payee_phone_number", nullable = false, length = 20)
-    private String payeePhoneNumber = "8251085981";
+    @Column(name = "payee_phone_number", length = 20)
+    private String payeePhoneNumber = "";
 
-    @Column(name = "payee_upi_id", nullable = false, length = 50)
-    private String payeeUpiId = "8251085981@upi";
+    @Column(name = "payee_upi_id", length = 50)
+    private String payeeUpiId = "learnhub@upi";
 
     @Column(name = "payer_phone", length = 20)
     private String payerPhone;
