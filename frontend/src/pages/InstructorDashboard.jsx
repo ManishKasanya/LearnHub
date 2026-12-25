@@ -24,7 +24,8 @@ import {
   Trash2,
   ExternalLink,
   Copy,
-  Play
+  Play,
+  Pencil
 } from 'lucide-react';
 
 const InstructorDashboard = () => {
@@ -60,6 +61,7 @@ const InstructorDashboard = () => {
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingCourseId, setEditingCourseId] = useState(null);
   const [showSectionModal, setShowSectionModal] = useState(false);
   const [showLessonModal, setShowLessonModal] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState(null);
@@ -287,19 +289,59 @@ const InstructorDashboard = () => {
     setTimeout(() => setCopiedLinkIndex(null), 2500);
   };
 
+  const openCreateCourseModal = () => {
+    setEditingCourseId(null);
+    setThumbnailSourceMode('upload');
+    setUploadingThumbnail(false);
+    setCourseForm({
+      title: '',
+      subtitle: '',
+      description: '',
+      categoryId: categories[0]?.id || '',
+      price: '0.00',
+      level: 'BEGINNER',
+      thumbnailUrl: '',
+      language: 'English'
+    });
+    setShowCreateModal(true);
+  };
+
+  const openEditCourseModal = (course) => {
+    setEditingCourseId(course.id);
+    setThumbnailSourceMode(course.thumbnailUrl ? 'url' : 'upload');
+    setUploadingThumbnail(false);
+    setCourseForm({
+      title: course.title || '',
+      subtitle: course.subtitle || '',
+      description: course.description || '',
+      categoryId: course.categoryId || categories[0]?.id || '',
+      price: course.price !== undefined && course.price !== null ? course.price.toString() : '0.00',
+      level: course.level || 'BEGINNER',
+      thumbnailUrl: course.thumbnailUrl || '',
+      language: course.language || 'English'
+    });
+    setShowCreateModal(true);
+  };
+
   const handleCreateCourse = async (e) => {
     e.preventDefault();
     if (!courseForm.categoryId) {
       alert("Please select a category. If no categories appear, verify the backend server is connected.");
       return;
     }
+    const payload = {
+      ...courseForm,
+      categoryId: Number(courseForm.categoryId),
+      price: parseFloat(courseForm.price) || 0
+    };
     try {
-      await api.post('/courses', {
-        ...courseForm,
-        categoryId: Number(courseForm.categoryId),
-        price: parseFloat(courseForm.price) || 0
-      });
+      if (editingCourseId) {
+        await api.put(`/courses/${editingCourseId}`, payload);
+      } else {
+        await api.post('/courses', payload);
+      }
       setShowCreateModal(false);
+      setEditingCourseId(null);
       setThumbnailSourceMode('upload');
       setUploadingThumbnail(false);
       setCourseForm({
@@ -314,7 +356,7 @@ const InstructorDashboard = () => {
       });
       fetchInstructorCourses();
     } catch (err) {
-      alert(err.response?.data?.message || err.message || "Failed to create course");
+      alert(err.response?.data?.message || err.message || (editingCourseId ? "Failed to update course" : "Failed to create course"));
     }
   };
 
@@ -391,7 +433,7 @@ const InstructorDashboard = () => {
             <Radio size={20} /> Schedule Live Class
           </button>
           <button
-            onClick={() => setShowCreateModal(true)}
+            onClick={openCreateCourseModal}
             className="btn btn-primary btn-lg"
             style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
           >
@@ -546,6 +588,16 @@ const InstructorDashboard = () => {
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                      {/* Edit Course Button */}
+                      <button
+                        onClick={() => openEditCourseModal(course)}
+                        className="btn btn-sm btn-outline"
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#818cf8', color: '#818cf8' }}
+                        title="Edit course details"
+                      >
+                        <Pencil size={15} /> Edit Course
+                      </button>
+
                       {/* Course Price Reset Button */}
                       <button
                         onClick={() => {
@@ -580,7 +632,7 @@ const InstructorDashboard = () => {
                     </span>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      {course.sections && course.sections.map((sec) => (
+                      {course.sections && course.sections.length > 0 ? course.sections.map((sec) => (
                         <div key={sec.id} style={{ background: 'rgba(255,255,255,0.02)', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                             <strong style={{ fontSize: '0.9rem' }}>{sec.title}</strong>
@@ -594,15 +646,42 @@ const InstructorDashboard = () => {
                           </div>
 
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                            {sec.lessons && sec.lessons.map(l => (
+                            {sec.lessons && sec.lessons.length > 0 ? sec.lessons.map(l => (
                               <span key={l.id} className="badge badge-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                 {l.lessonType === 'VIDEO' ? <Video size={12} /> : <FileText size={12} />}
                                 {l.title}
                               </span>
-                            ))}
+                            )) : (
+                              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
+                                No lectures in this section yet. Click <strong>+ Add Lesson</strong> to upload or link a lecture.
+                              </span>
+                            )}
                           </div>
                         </div>
-                      ))}
+                      )) : (
+                        <div style={{
+                          background: 'rgba(99, 102, 241, 0.05)',
+                          border: '1px dashed rgba(99, 102, 241, 0.35)',
+                          borderRadius: '8px',
+                          padding: '1rem 1.25rem',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.75rem'
+                        }}>
+                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                            No sections yet. <strong>Step 1:</strong> Add a section (e.g. &ldquo;Module 1: Introduction&rdquo;). <strong>Step 2:</strong> Click <strong>+ Add Lesson</strong> inside it to add lectures.
+                          </span>
+                          <button
+                            onClick={() => { setSelectedCourse(course); setShowSectionModal(true); }}
+                            className="btn btn-sm btn-primary"
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                          >
+                            <PlusCircle size={14} /> Add First Section
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -613,7 +692,7 @@ const InstructorDashboard = () => {
               <BookOpen size={48} color="var(--text-dim)" style={{ marginBottom: '1rem' }} />
               <h3>No Courses Created Yet</h3>
               <p style={{ color: 'var(--text-muted)', margin: '0.5rem 0 1.5rem 0' }}>Click the button below to start authoring your first course.</p>
-              <button onClick={() => setShowCreateModal(true)} className="btn btn-primary">
+              <button onClick={openCreateCourseModal} className="btn btn-primary">
                 Create First Course
               </button>
             </div>
@@ -807,8 +886,8 @@ const InstructorDashboard = () => {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1.5rem' }}>
           <div className="glass-panel" style={{ maxWidth: '650px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '2rem', borderRadius: 'var(--radius-xl)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.4rem' }}>Create New Course</h3>
-              <button onClick={() => setShowCreateModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <h3 style={{ fontSize: '1.4rem' }}>{editingCourseId ? 'Edit Course' : 'Create New Course'}</h3>
+              <button onClick={() => { setShowCreateModal(false); setEditingCourseId(null); }} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
@@ -1000,11 +1079,11 @@ const InstructorDashboard = () => {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-secondary">
+                <button type="button" onClick={() => { setShowCreateModal(false); setEditingCourseId(null); }} className="btn btn-secondary">
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Publish Course
+                  {editingCourseId ? 'Save Changes' : 'Publish Course'}
                 </button>
               </div>
             </form>
