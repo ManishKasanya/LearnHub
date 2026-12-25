@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import api, { getAssetUrl } from '../services/api';
+import api, { getAssetUrl, isDirectVideoUrl, getVideoEmbedUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
   Clock,
@@ -103,6 +103,10 @@ const CourseDetailsPage = () => {
     );
   }
 
+  const isEnrolled = Boolean(course.isEnrolled || course.enrolled);
+  const isOwnerOrAdmin = Boolean(user && (user.role === 'ROLE_ADMIN' || user.id === course.instructorId));
+  const canAccessAllLessons = isEnrolled || isOwnerOrAdmin;
+
   return (
     <div className="animate-fade-in" style={{ paddingBottom: '5rem' }}>
       
@@ -184,22 +188,29 @@ const CourseDetailsPage = () => {
                       {course.price > 0 ? `₹${Number(course.price).toLocaleString('en-IN')}` : 'Free Access'}
                     </div>
                   </div>
-                  {course.isEnrolled && (
+                  {isEnrolled && (
                     <span className="badge badge-success">Enrolled</span>
+                  )}
+                  {!isEnrolled && isOwnerOrAdmin && (
+                    <span className="badge badge-primary">Instructor Access</span>
                   )}
                 </div>
 
-                {course.isEnrolled ? (
+                {canAccessAllLessons ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--accent-secondary)' }}>Your Progress:</span>
-                      <strong>{Math.round(course.studentProgressPercentage || 0)}%</strong>
-                    </div>
-                    <div className="progress-bar-container" style={{ height: '8px' }}>
-                      <div className="progress-bar-fill" style={{ width: `${course.studentProgressPercentage || 0}%` }} />
-                    </div>
+                    {isEnrolled && (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: 'var(--accent-secondary)' }}>Your Progress:</span>
+                          <strong>{Math.round(course.studentProgressPercentage || 0)}%</strong>
+                        </div>
+                        <div className="progress-bar-container" style={{ height: '8px' }}>
+                          <div className="progress-bar-fill" style={{ width: `${course.studentProgressPercentage || 0}%` }} />
+                        </div>
+                      </>
+                    )}
                     <Link to={`/learn/${course.id}`} className="btn btn-primary btn-lg" style={{ marginTop: '0.5rem', textAlign: 'center' }}>
-                      Resume Course <ArrowRight size={18} />
+                      {isEnrolled ? 'Resume Course' : 'Open Classroom'} <ArrowRight size={18} />
                     </Link>
                   </div>
                 ) : (
@@ -307,13 +318,13 @@ const CourseDetailsPage = () => {
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                              {lesson.freePreview && (
+                              {(lesson.freePreview || canAccessAllLessons) && (
                                 <button
                                   onClick={() => setPreviewLesson(lesson)}
                                   className="btn btn-sm btn-outline"
                                   style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem', borderColor: 'var(--accent-secondary)', color: 'var(--accent-secondary)' }}
                                 >
-                                  Preview
+                                  {canAccessAllLessons ? 'Watch' : 'Preview'}
                                 </button>
                               )}
                               <span style={{ color: 'var(--text-dim)', fontSize: '0.8rem' }}>
@@ -415,7 +426,9 @@ const CourseDetailsPage = () => {
           }}>
             <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="badge badge-success">Free Preview</span>
+                <span className={`badge ${canAccessAllLessons ? 'badge-primary' : 'badge-success'}`}>
+                  {isEnrolled ? 'Enrolled Access' : isOwnerOrAdmin ? 'Instructor Preview' : 'Free Preview'}
+                </span>
                 <h3 style={{ fontSize: '1.1rem' }}>{previewLesson.title}</h3>
               </div>
               <button
@@ -429,7 +442,7 @@ const CourseDetailsPage = () => {
             <div style={{ padding: '1.5rem', overflowY: 'auto' }}>
               {previewLesson.videoUrl ? (
                 <div style={{ width: '100%', height: '380px', background: '#000', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem', overflow: 'hidden' }}>
-                  {previewLesson.videoUrl.startsWith('/uploads/') || previewLesson.videoUrl.includes('.mp4') || previewLesson.videoUrl.includes('.webm') || previewLesson.videoUrl.includes('.mov') || previewLesson.videoUrl.includes('.ogg') ? (
+                  {isDirectVideoUrl(previewLesson.videoUrl) ? (
                     <video
                       controls
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
@@ -439,7 +452,7 @@ const CourseDetailsPage = () => {
                     <iframe
                       width="100%"
                       height="100%"
-                      src={previewLesson.videoUrl.includes('embed') ? previewLesson.videoUrl : (previewLesson.videoUrl.includes('watch?v=') ? previewLesson.videoUrl.replace('watch?v=', 'embed/') : "https://www.youtube.com/embed/dQw4w9WgXcQ")}
+                      src={getVideoEmbedUrl(previewLesson.videoUrl)}
                       title={previewLesson.title}
                       frameBorder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -451,7 +464,9 @@ const CourseDetailsPage = () => {
               ) : null}
 
               <div style={{ lineHeight: 1.7, color: 'var(--text-main)', fontSize: '0.95rem' }}>
-                {previewLesson.content || "Welcome to this preview lesson. Enroll in the full course to access all lectures, hands-on projects, code repositories, and verifiable certificates."}
+                {previewLesson.content || (canAccessAllLessons
+                  ? "No written lecture notes have been added for this lesson yet."
+                  : "Welcome to this preview lesson. Enroll in the full course to access all lectures, hands-on projects, code repositories, and verifiable certificates.")}
               </div>
             </div>
 
@@ -459,9 +474,15 @@ const CourseDetailsPage = () => {
               <button onClick={() => setPreviewLesson(null)} className="btn btn-secondary">
                 Close Preview
               </button>
-              <button onClick={handleEnroll} className="btn btn-primary">
-                Enroll to Unlock All Lessons
-              </button>
+              {canAccessAllLessons ? (
+                <Link to={`/learn/${course.id}`} onClick={() => setPreviewLesson(null)} className="btn btn-primary">
+                  Open in Classroom <ArrowRight size={16} />
+                </Link>
+              ) : (
+                <button onClick={handleEnroll} className="btn btn-primary">
+                  Enroll to Unlock All Lessons
+                </button>
+              )}
             </div>
           </div>
         </div>

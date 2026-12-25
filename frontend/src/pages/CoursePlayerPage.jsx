@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import api, { getAssetUrl } from '../services/api';
+import api, { getAssetUrl, isDirectVideoUrl, getVideoEmbedUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
   PlayCircle,
@@ -116,7 +116,10 @@ const CoursePlayerPage = () => {
     );
   }
 
-  if (!course || !course.isEnrolled) {
+  const isEnrolled = Boolean(course && (course.isEnrolled || course.enrolled));
+  const isOwnerOrAdmin = Boolean(course && user && (user.role === 'ROLE_ADMIN' || user.id === course.instructorId));
+
+  if (!course || (!isEnrolled && !isOwnerOrAdmin)) {
     return (
       <div className="container" style={{ padding: '6rem 0', textAlign: 'center' }}>
         <h2>You are not enrolled in this course</h2>
@@ -191,7 +194,7 @@ const CoursePlayerPage = () => {
                   boxShadow: 'var(--shadow-lg)',
                   marginBottom: '1.5rem'
                 }}>
-                  {currentLesson.videoUrl && (currentLesson.videoUrl.startsWith('/uploads/') || currentLesson.videoUrl.includes('.mp4') || currentLesson.videoUrl.includes('.webm') || currentLesson.videoUrl.includes('.mov') || currentLesson.videoUrl.includes('.ogg')) ? (
+                  {currentLesson.videoUrl && isDirectVideoUrl(currentLesson.videoUrl) ? (
                     <video
                       key={currentLesson.videoUrl}
                       controls
@@ -199,16 +202,20 @@ const CoursePlayerPage = () => {
                       style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#000' }}
                       src={getAssetUrl(currentLesson.videoUrl)}
                     />
-                  ) : (
+                  ) : currentLesson.videoUrl ? (
                     <iframe
                       width="100%"
                       height="100%"
-                      src={currentLesson.videoUrl && currentLesson.videoUrl.includes('embed') ? currentLesson.videoUrl : (currentLesson.videoUrl && currentLesson.videoUrl.includes('watch?v=') ? currentLesson.videoUrl.replace('watch?v=', 'embed/') : "https://www.youtube.com/embed/dQw4w9WgXcQ")}
+                      src={getVideoEmbedUrl(currentLesson.videoUrl)}
                       title={currentLesson.title}
                       frameBorder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                     />
+                  ) : (
+                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                      No video URL available for this lecture yet.
+                    </div>
                   )}
                 </div>
               ) : (

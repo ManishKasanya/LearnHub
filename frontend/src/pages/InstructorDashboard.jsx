@@ -31,9 +31,6 @@ const InstructorDashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  if (!user || (user.role !== 'ROLE_INSTRUCTOR' && user.role !== 'ROLE_ADMIN')) {
-    return <Navigate to="/login" replace />;
-  }
   const [courses, setCourses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -112,7 +109,7 @@ const InstructorDashboard = () => {
       const serverUrl = res.data?.url || res.url;
       setCourseForm(prev => ({ ...prev, thumbnailUrl: serverUrl }));
     } catch (err) {
-      alert("Failed to upload thumbnail: " + (err.message || "Unknown error"));
+      alert("Failed to upload thumbnail: " + (err.response?.data?.message || err.message || "Unknown error"));
     } finally {
       setUploadingThumbnail(false);
     }
@@ -150,7 +147,7 @@ const InstructorDashboard = () => {
       const serverUrl = res.data?.url || res.url;
       setLessonForm(prev => ({ ...prev, videoUrl: serverUrl }));
     } catch (err) {
-      alert("Failed to upload video lecture: " + (err.message || "Unknown error"));
+      alert("Failed to upload video lecture: " + (err.response?.data?.message || err.message || "Unknown error"));
     } finally {
       setUploadingVideo(false);
     }
@@ -192,9 +189,12 @@ const InstructorDashboard = () => {
   };
 
   useEffect(() => {
+    if (!user || (user.role !== 'ROLE_INSTRUCTOR' && user.role !== 'ROLE_ADMIN')) {
+      return;
+    }
     fetchInstructorCourses();
     fetchLiveClasses();
-  }, []);
+  }, [user]);
 
   // Update Course Price Handler
   const handleUpdatePrice = async (e) => {
@@ -289,9 +289,14 @@ const InstructorDashboard = () => {
 
   const handleCreateCourse = async (e) => {
     e.preventDefault();
+    if (!courseForm.categoryId) {
+      alert("Please select a category. If no categories appear, verify the backend server is connected.");
+      return;
+    }
     try {
       await api.post('/courses', {
         ...courseForm,
+        categoryId: Number(courseForm.categoryId),
         price: parseFloat(courseForm.price) || 0
       });
       setShowCreateModal(false);
@@ -309,7 +314,7 @@ const InstructorDashboard = () => {
       });
       fetchInstructorCourses();
     } catch (err) {
-      alert(err.message || "Failed to create course");
+      alert(err.response?.data?.message || err.message || "Failed to create course");
     }
   };
 
@@ -325,7 +330,7 @@ const InstructorDashboard = () => {
       setSectionTitle('');
       fetchInstructorCourses();
     } catch (err) {
-      alert(err.message || "Failed to add section");
+      alert(err.response?.data?.message || err.message || "Failed to add section");
     }
   };
 
@@ -351,11 +356,15 @@ const InstructorDashboard = () => {
       });
       fetchInstructorCourses();
     } catch (err) {
-      alert(err.message || "Failed to add lesson");
+      alert(err.response?.data?.message || err.message || "Failed to add lesson");
     }
   };
 
   const totalStudents = courses.reduce((acc, c) => acc + (c.enrolledStudentsCount || 0), 0);
+
+  if (!user || (user.role !== 'ROLE_INSTRUCTOR' && user.role !== 'ROLE_ADMIN')) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <div className="container" style={{ padding: '3.5rem 1.5rem', minHeight: '80vh' }}>
@@ -1165,7 +1174,7 @@ const InstructorDashboard = () => {
                           <div style={{ maxHeight: '180px', borderRadius: '8px', overflow: 'hidden', background: '#000' }}>
                             <video
                               controls
-                              src={lessonForm.videoUrl}
+                              src={getAssetUrl(lessonForm.videoUrl)}
                               style={{ width: '100%', maxHeight: '180px', objectFit: 'contain' }}
                             />
                           </div>

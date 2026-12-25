@@ -128,6 +128,61 @@ export function getAssetUrl(path) {
   return host ? `${host}${cleanPath}` : cleanPath;
 }
 
+/**
+ * Checks whether a video URL points to a direct video file / backend upload.
+ */
+export function isDirectVideoUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const lower = url.trim().toLowerCase();
+  return (
+    lower.startsWith('/uploads/') ||
+    lower.includes('.mp4') ||
+    lower.includes('.webm') ||
+    lower.includes('.mov') ||
+    lower.includes('.ogg') ||
+    lower.includes('.mkv')
+  );
+}
+
+/**
+ * Converts common video URLs (YouTube watch, youtu.be, shorts, embed) into an embeddable iframe URL.
+ * Returns empty string if no valid URL is provided.
+ */
+export function getVideoEmbedUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+
+  if (trimmed.includes('youtube.com/embed/')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '');
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      const videoId = parsed.searchParams.get('v');
+      if (videoId) {
+        return `https://www.youtube.com/embed/${videoId}`;
+      }
+      if (parsed.pathname.startsWith('/shorts/')) {
+        const shortId = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
+        if (shortId) return `https://www.youtube.com/embed/${shortId}`;
+      }
+    }
+    if (host === 'youtu.be') {
+      const videoId = parsed.pathname.replace('/', '').split('/')[0];
+      if (videoId) {
+        return `https://www.youtube.com/embed/${videoId}`;
+      }
+    }
+  } catch {
+    // Not a full URL; fall through
+  }
+
+  return trimmed;
+}
+
 const api = axios.create({
   baseURL: getApiBaseUrl(),
   headers: {
